@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== DARK THEME (default) ===== */
+:root,
+[data-theme="dark"] {
+  --color-bg-primary: #0A0A0A;
+  --color-bg-card: #111111;
+  --color-bg-elevated: #1A1A1A;
+  --color-gold: #C9A84C;
+  --color-gold-hover: #E8C96A;
+  --color-gold-pressed: #8B6914;
+  --color-green: #58CC02;
+  --color-red: #FF4B4B;
+  --color-blue: #1CB0F6;
+  --color-purple: #CE82FF;
+  --color-text: #FFFFFF;
+  --color-text-secondary: #AFAFAF;
+  --color-text-muted: #6B6B6B;
+  --color-border: #2A2A2A;
+  --color-border-accent: #C9A84C;
+  --shadow-card: 0 4px 24px rgba(0,0,0,0.4);
+}
+
+/* ===== LIGHT THEME ===== */
+[data-theme="light"] {
+  --color-bg-primary: #F7F7F5;
+  --color-bg-card: #FFFFFF;
+  --color-bg-elevated: #EEEDE8;
+  --color-gold: #B8860B;
+  --color-gold-hover: #DAA520;
+  --color-gold-pressed: #8B6914;
+  --color-green: #46A302;
+  --color-red: #E03E3E;
+  --color-blue: #0E86C0;
+  --color-purple: #9B4DCA;
+  --color-text: #1A1A1A;
+  --color-text-secondary: #555555;
+  --color-text-muted: #999999;
+  --color-border: #E0DFDA;
+  --color-border-accent: #B8860B;
+  --shadow-card: 0 4px 24px rgba(0,0,0,0.08);
+}
+
+/* ===== BASE STYLES ===== */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  font-family: 'DM Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--color-bg-primary);
+  color: var(--color-text);
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+/* Prevent iOS input zoom — font-size must be >= 16px */
+input, textarea, select {
+  font-size: 16px !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 2px; }
+
+/* iOS momentum scrolling */
+.overflow-y-auto, .overflow-y-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Disable text selection on interactive elements */
+button, [role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Glassmorphism */
+.glass {
+  background: rgba(26,26,26,0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+[data-theme="light"] .glass {
+  background: rgba(255,255,255,0.85);
+}
+
+/* Gold glow */
+.gold-glow {
+  box-shadow: 0 0 20px rgba(201,168,76,0.35);
+}
+
+/* Streak flame */
+@keyframes flicker {
+  0%,100% { opacity:1; transform: scale(1) rotate(-1deg); }
+  33%      { opacity:.9; transform: scale(1.05) rotate(1deg); }
+  66%      { opacity:.95; transform: scale(.98) rotate(0); }
+}
+.streak-flame { animation: flicker 1.5s ease-in-out infinite; }
+
+/* PWA */
+@media (display-mode: standalone) {
+  body { overscroll-behavior-y: none; }
+}
+
+/* Smooth theme transition for all elements */
+*, *::before, *::after {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 0.2s;
+  transition-timing-function: ease;
+}
+/* But NOT for transforms/opacity (handled by Framer Motion) */
+[style*="transform"] {
+  transition-property: background-color, border-color, color, box-shadow !important;
+}

@@ -1,0 +1,356 @@
+Build a complete PWA application called "DuoLearn AI" - a Duolingo-clone powered by Claude AI with a Goldman Sachs dark premium aesthetic. This must be a fully working, production-ready PWA installable on iOS Safari.
+
+## TECH STACK
+- React 18 + Vite
+- Tailwind CSS (with custom config)
+- Framer Motion (animations)
+- Dexie.js (IndexedDB wrapper)
+- vite-plugin-pwa (Workbox, full PWA support)
+- Web Audio API (sound effects, no external audio files)
+- Claude Haiku API (claude-haiku-4-5-20251001) for lesson generation
+- React Router v6
+
+## DESIGN SYSTEM
+
+### Color Palette (Goldman Sachs × Duolingo hybrid):
+- Background: #0A0A0A (primary), #111111 (cards), #1A1A1A (elevated)
+- Gold accent: #C9A84C (primary accent), #E8C96A (hover), #8B6914 (pressed)
+- Green (correct/success): #58CC02 (Duolingo green)
+- Red (wrong/hearts): #FF4B4B (Duolingo red)
+- Blue (info/theory): #1CB0F6 (Duolingo blue)
+- Purple (XP/gems): #CE82FF
+- Text: #FFFFFF (primary), #AFAFAF (secondary), #6B6B6B (muted)
+- Border: #2A2A2A (subtle), #C9A84C (accent borders)
+
+### Typography:
+- Font: 'DM Sans' (Google Fonts) for UI, 'JetBrains Mono' for code snippets
+- Rounded corners everywhere: 16px cards, 24px buttons, 12px inputs
+
+### Component Style:
+- All cards have subtle gold border-left or top accent
+- Buttons: thick bottom border (3D effect like Duolingo)
+- Premium glassmorphism on modal overlays
+- Smooth 60fps animations everywhere
+
+## APP STRUCTURE
+
+### Pages/Screens:
+1. **Splash/Onboarding** - Logo animation, language selection, API key setup
+2. **Home** - Skill path (vertical scroll, circular nodes), Daily streak widget, XP bar, Hearts display
+3. **Topic Browser** - Grid of available topics (pre-made + user created), search
+4. **Topic Creator** - Input topic name, level (beginner/intermediate/advanced), language → AI generates 100 lessons
+5. **Lesson Flow** - The actual lesson experience
+6. **Lesson Complete** - Celebration screen with XP gained, streak update
+7. **Profile** - Stats, achievements, streak calendar heatmap
+8. **Settings** - API key, language toggle RU/EN, daily goal, sound toggle
+9. **Leaderboard** - Local XP leaderboard (stored profiles)
+
+### Navigation:
+Bottom tab bar with 4 tabs: Home 🏠, Explore 🔍, Profile 👤, Settings ⚙️
+
+## DATABASE SCHEMA (Dexie.js / IndexedDB)
+```javascript
+// Tables:
+db.version(1).stores({
+  topics: '++id, name, language, level, createdAt, lessonsGenerated',
+  lessons: '++id, topicId, index, title, type, content, completed, score',
+  progress: '++id, topicId, lessonId, completedAt, xpEarned, mistakes',
+  user: '++id, name, xp, level, streak, lastActiveDate, hearts, gems, language',
+  achievements: '++id, key, unlockedAt',
+  dailyGoal: '++id, date, xpEarned, goalXP'
+})
+```
+
+## GAMIFICATION SYSTEM
+
+### XP System:
+- Correct answer: +10 XP
+- Perfect lesson (no mistakes): +50 XP bonus
+- Daily goal completion: +100 XP
+- Streak milestone (7, 30, 100 days): +500 XP
+
+### Levels (XP thresholds):
+Bronze I-V (0-500), Silver I-V (500-2000), Gold I-V (2000-5000), Platinum I-V (5000-15000), Diamond I-V (15000+)
+
+### Hearts System:
+- Start each lesson with 5 hearts
+- Wrong answer = -1 heart
+- 0 hearts = lesson failed, must retry
+- Hearts refill: 1 per 4 hours (timer shown), or spend 350 gems to refill instantly
+- Show heart animation when lost (floating away)
+
+### Streak System:
+- Daily streak counter shown prominently
+- Streak flame emoji with fire animation
+- Streak freeze item (spend gems to protect streak)
+- Milestone celebrations at 7, 30, 100 days
+- Streak calendar heatmap on profile (GitHub-style)
+
+### Gems 💎:
+- Earn gems: lesson completion (+5), perfect lesson (+15), daily goal (+20)
+- Spend gems: heart refill (350), streak freeze (200), bonus hint (50)
+
+### Achievements (20+ badges):
+"First Lesson", "Week Streak", "Month Streak", "Perfect Lesson", "First Topic Created", "AI Explorer", "Speed Learner", "Night Owl", "Early Bird", "XP Hunter", etc.
+
+## LESSON SYSTEM
+
+### Generation Flow:
+When user creates a topic, call Claude Haiku API with this system prompt:
+You are a curriculum designer creating a comprehensive 100-lesson course.
+Generate a complete structured course in JSON format.
+The course should follow Duolingo's progressive learning methodology.
+Group lessons into 10 units of 10 lessons each.
+Each lesson must have: title, type, theory content, and 3-5 exercises.
+Return ONLY valid JSON, no markdown, no explanation.
+
+JSON structure to generate:
+```json
+{
+  "courseTitle": "...",
+  "description": "...",
+  "units": [
+    {
+      "id": 1,
+      "title": "Unit 1: Foundations",
+      "emoji": "🏗️",
+      "lessons": [
+        {
+          "id": 1,
+          "title": "Lesson title",
+          "emoji": "📊",
+          "type": "mixed",
+          "theory": {
+            "title": "Concept name",
+            "explanation": "Clear explanation with examples",
+            "codeExample": "optional code snippet",
+            "keyPoints": ["point 1", "point 2", "point 3"]
+          },
+          "exercises": [
+            {
+              "type": "multiple_choice",
+              "question": "Question text",
+              "options": ["A", "B", "C", "D"],
+              "correct": 0,
+              "explanation": "Why this is correct"
+            },
+            {
+              "type": "fill_blank",
+              "template": "The ___ function in Excel returns the sum",
+              "blank": "SUM",
+              "hint": "It adds numbers together"
+            },
+            {
+              "type": "true_false",
+              "statement": "Statement here",
+              "correct": true,
+              "explanation": "Because..."
+            },
+            {
+              "type": "match_pairs",
+              "pairs": [
+                {"left": "SUM", "right": "Adds numbers"},
+                {"left": "VLOOKUP", "right": "Searches a table"}
+              ]
+            },
+            {
+              "type": "arrange_words",
+              "words": ["=SUM", "(A1", ":", "A10)"],
+              "correctOrder": [0, 1, 2, 3],
+              "hint": "Complete Excel formula"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+Show loading screen during generation with progress animation and fun messages.
+
+### Lesson Flow Screen:
+1. Show progress bar at top (current question / total questions)
+2. Hearts display top right
+3. Question card slides in with Framer Motion
+4. For each exercise type, render appropriate interactive UI
+5. On answer:
+   - Correct: Green flash, bounce animation, "+10 XP" floating text, sound effect
+   - Wrong: Red shake animation, heart floats away, show correct answer explanation
+6. Continue button at bottom
+7. After all exercises: Lesson Complete screen
+
+### Exercise UI Components:
+
+**multiple_choice**: Large tappable option cards, radio-button style, gold border on selected
+**fill_blank**: Text input with underline style, keyboard-friendly on iOS
+**true_false**: Two large cards side by side - TRUE (green) / FALSE (red)  
+**match_pairs**: Drag-and-drop or tap-to-connect pairs, lines drawn between matches
+**arrange_words**: Draggable word chips, drop zone at top
+
+## SOUND EFFECTS (Web Audio API - generate programmatically):
+```javascript
+// Generate sounds using Web Audio API oscillators:
+// correctSound: Short ascending tone (C5 → E5), 150ms
+// wrongSound: Descending buzz tone, 300ms  
+// levelUpSound: Triumphant ascending arpeggio, 800ms
+// streakSound: Quick sparkle tones, 400ms
+// buttonClick: Subtle click (50ms, high freq)
+// heartLost: Sad descending tone
+// lessonComplete: Full fanfare melody
+// xpEarned: Coin-like ping sound
+```
+
+All sounds can be toggled off in settings. Store preference in localStorage.
+
+## ANIMATIONS (Framer Motion):
+
+### Screen Transitions: Slide in from right (lesson flow), fade (main screens)
+### Correct Answer: Scale bounce (1→1.15→1), green color flash, +XP float up and fade
+### Wrong Answer: Horizontal shake (x: -10→10→-10→0), red flash
+### Lesson Complete: Full confetti explosion (canvas-based), trophy bounce in
+### XP Bar: Smooth fill animation with glow effect
+### Heart Loss: Heart icon scales up then floats up and fades out
+### Streak Flame: Continuous pulse/flicker CSS animation
+### Skill Tree Nodes: Staggered entrance animation, connected by animated path line
+### Loading (lesson generation): Animated orbital dots with progress percentage
+### Achievement Unlock: Slide up toast with badge spin animation
+### Level Up: Full screen overlay with burst animation
+
+## SKILL TREE / HOME SCREEN:
+
+Vertical scrolling path with circular lesson nodes connected by a winding path (like Duolingo's current design):
+- Completed lessons: Gold filled circle with checkmark ✓
+- Current lesson: Pulsing gold border animation, slightly larger
+- Locked lessons: Dark gray, lock icon
+- Unit headers: Wider banner cards with unit title and progress
+- Bonus challenge nodes (every 5th lesson): Star shape, purple color
+
+## TOPIC BROWSER:
+
+Pre-made topics (hardcoded, just metadata - lessons generated by AI when selected):
+- 📊 Microsoft Excel (Beginner/Intermediate/Advanced)
+- 💻 VBA Programming
+- 🗄️ SQL & Databases  
+- 🐍 Python Basics
+- ⚛️ React Development
+- 📈 Power BI & Data Viz
+- 🔧 Git & Version Control
+- 🌐 JavaScript ES6+
+- 📱 TypeScript
+- 🤖 Prompt Engineering
+
+User can also create ANY custom topic by typing it in.
+
+## INTERNATIONALIZATION (i18n):
+
+Support full RU/EN with a toggle in header and settings.
+Store all UI strings in a translation object:
+```javascript
+const translations = {
+  en: { home: "Learn", explore: "Explore", ... },
+  ru: { home: "Учиться", explore: "Исследовать", ... }
+}
+```
+AI-generated lessons can be in either language based on user preference.
+
+## PWA CONFIGURATION:
+
+### manifest.json:
+- name: "DuoLearn AI"
+- short_name: "DuoLearn"  
+- theme_color: "#0A0A0A"
+- background_color: "#0A0A0A"
+- display: "standalone"
+- orientation: "portrait"
+- icons: Generate SVG-based icons in multiple sizes (192, 512)
+- apple-touch-icon in index.html
+
+### Service Worker (Workbox):
+- Cache-first strategy for static assets
+- Network-first for API calls
+- Offline fallback page
+- Background sync for progress saves
+
+### iOS Safari specific:
+```html
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+```
+Support safe area insets (notch/Dynamic Island) with CSS env() variables.
+
+## API KEY MANAGEMENT:
+
+- First launch: Prompt user to enter Anthropic API key
+- Store in localStorage (warn user it's stored locally)
+- Validate key by making a test call
+- Show masked key in settings with option to change
+- All API calls go directly from browser to api.anthropic.com
+
+## FILE STRUCTURE:
+src/
+components/
+lesson/
+LessonFlow.jsx
+exercises/
+MultipleChoice.jsx
+FillBlank.jsx
+TrueFalse.jsx
+MatchPairs.jsx
+ArrangeWords.jsx
+TheoryCard.jsx
+ui/
+ProgressBar.jsx
+HeartDisplay.jsx
+XPBurst.jsx
+StreakFlame.jsx
+ConfettiCanvas.jsx
+AchievementToast.jsx
+SkillNode.jsx
+SkillTree.jsx
+pages/
+Splash.jsx
+Home.jsx
+TopicBrowser.jsx
+TopicCreator.jsx
+LessonPage.jsx
+LessonComplete.jsx
+Profile.jsx
+Settings.jsx
+Leaderboard.jsx
+hooks/
+useUser.js
+useSound.js
+useLessons.js
+useAI.js
+useAchievements.js
+lib/
+db.js (Dexie setup)
+ai.js (Claude API calls)
+sounds.js (Web Audio)
+i18n.js (translations)
+gamification.js (XP, levels, achievements logic)
+App.jsx
+main.jsx
+
+## CRITICAL REQUIREMENTS:
+
+1. EVERY animation must be smooth (use will-change, transform, not layout properties)
+2. Touch targets minimum 44px (iOS HIG)
+3. No horizontal scrolling on any screen
+4. Keyboard must not break layout (use dvh units)
+5. All IndexedDB operations wrapped in try/catch with user-friendly errors
+6. Loading states for every async operation
+7. The app must work completely OFFLINE after lessons are generated (cache everything)
+8. Use CSS custom properties for all colors (easy theme switching)
+9. Haptic feedback simulation via short vibration API where available
+10. Generate a beautiful SVG app icon with "D" letter in gold on dark background
+
+## DEPLOYMENT:
+
+Configure for GitHub Pages deployment:
+- vite.config.js base path: '/duolearn-ai/'
+- Add package.json scripts: "deploy": "vite build && gh-pages -d dist"
+
+Make sure to create a complete, working application. Do not leave any placeholder components or TODO comments. Every screen must be fully functional and beautiful.

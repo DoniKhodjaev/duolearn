@@ -1,26 +1,22 @@
 export async function generateCourse(topic, level, language, apiKey, onProgress) {
   const langInstruction = language === 'ru'
-    ? 'Generate all content in Russian language.'
+    ? 'Generate ALL content in Russian language only.'
     : 'Generate all content in English language.'
 
-  const systemPrompt = `You are a curriculum designer creating a comprehensive 10-lesson course (not 100, exactly 10 lessons for faster generation).
-Generate a complete structured course in JSON format.
-The course should follow Duolingo's progressive learning methodology.
-Group lessons into 2 units of 5 lessons each.
-Each lesson must have: title, type, theory content, and 3-5 exercises.
-Return ONLY valid JSON, no markdown, no explanation, no code blocks.
+  const systemPrompt = `You are a curriculum designer. Generate a structured 6-lesson course as valid JSON.
+Return ONLY the raw JSON object — no markdown, no code fences, no explanation, no text before or after.
 ${langInstruction}`
 
   const userPrompt = `Create a ${level} level course on: "${topic}"
 
-Return this exact JSON structure:
+Return exactly this JSON structure (2 units, 3 lessons each, 3 exercises per lesson — keep content concise):
 {
   "courseTitle": "...",
   "description": "...",
   "units": [
     {
       "id": 1,
-      "title": "Unit 1: Foundations",
+      "title": "Unit 1 title",
       "emoji": "🏗️",
       "lessons": [
         {
@@ -30,17 +26,17 @@ Return this exact JSON structure:
           "type": "mixed",
           "theory": {
             "title": "Concept name",
-            "explanation": "Clear explanation with examples",
-            "codeExample": "optional code snippet or empty string",
+            "explanation": "Clear explanation (2-3 sentences)",
+            "codeExample": "",
             "keyPoints": ["point 1", "point 2", "point 3"]
           },
           "exercises": [
             {
               "type": "multiple_choice",
-              "question": "Question text",
+              "question": "Question?",
               "options": ["A", "B", "C", "D"],
               "correct": 0,
-              "explanation": "Why this is correct"
+              "explanation": "Why A is correct"
             },
             {
               "type": "true_false",
@@ -50,9 +46,9 @@ Return this exact JSON structure:
             },
             {
               "type": "fill_blank",
-              "template": "The ___ function returns the sum",
-              "blank": "SUM",
-              "hint": "It adds numbers together"
+              "template": "The ___ function does X",
+              "blank": "ANSWER",
+              "hint": "Short hint"
             }
           ]
         }
@@ -63,59 +59,84 @@ Return this exact JSON structure:
 
   onProgress?.(10, 'Connecting to AI...')
 
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 8000,
-      messages: [{ role: 'user', content: userPrompt }],
-      system: systemPrompt,
-    }),
-  })
+  let response
+  try {
+    response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 6000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }],
+      }),
+    })
+  } catch (networkErr) {
+    throw new Error('Network error — check your internet connection')
+  }
 
   onProgress?.(60, 'Processing AI response...')
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({}))
-    throw new Error(err.error?.message || `API error: ${response.status}`)
+    throw new Error(err.error?.message || `API error ${response.status}`)
   }
 
   const data = await response.json()
-  const text = data.content[0].text
+  const text = data.content?.[0]?.text || ''
 
   onProgress?.(80, 'Parsing course structure...')
 
-  // Clean and parse JSON
+  // Strip any markdown code fences the model may have added
   let jsonText = text.trim()
-  if (jsonText.startsWith('```')) {
-    jsonText = jsonText.replace(/^```json?\n?/, '').replace(/\n?```$/, '')
+  jsonText = jsonText.replace(/^```json?\s*/i, '').replace(/\s*```$/, '').trim()
+
+  // Find the outermost JSON object in case there's stray text
+  const start = jsonText.indexOf('{')
+  const end = jsonText.lastIndexOf('}')
+  if (start === -1 || end === -1) {
+    throw new Error('AI returned invalid response — please try again')
+  }
+  jsonText = jsonText.slice(start, end + 1)
+
+  let course
+  try {
+    course = JSON.parse(jsonText)
+  } catch {
+    throw new Error('Failed to parse course JSON — please try again')
   }
 
-  const course = JSON.parse(jsonText)
+  if (!course.units || course.units.length === 0) {
+    throw new Error('Course structure is empty — please try again')
+  }
+
   onProgress?.(100, 'Course ready!')
   return course
 }
 
 export async function validateApiKey(apiKey) {
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 10,
-      messages: [{ role: 'user', content: 'Hi' }],
-    }),
-  })
-  return response.ok
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 10,
+        messages: [{ role: 'user', content: 'Hi' }],
+      }),
+    })
+    return response.ok
+  } catch {
+    return false
+  }
 }
